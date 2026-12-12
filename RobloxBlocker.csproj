@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>RobloxBlocker</AssemblyName>
+    <RootNamespace>RobloxBlocker</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>2.0.0</Version>
+    <Product>Roblox Blocker</Product>
+    <!-- Требуются права администратора: брандмауэр и HKLM (уровни 2 и 3) -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- позволяет собирать WinForms-проект на не-Windows машине (для проверки) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>
