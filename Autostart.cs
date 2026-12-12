@@ -32,7 +32,7 @@ public static class Autostart
         }
 
         string exe = Environment.ProcessPath
-            ?? throw new InvalidOperationException("Не удалось определить путь к exe");
+            ?? throw new InvalidOperationException("Could not determine the executable path");
         string user = WindowsIdentity.GetCurrent().Name;
 
         // schtasks принимает XML только в UTF-16
@@ -60,7 +60,7 @@ public static class Autostart
             return null;
 
         SetEnabled(true);
-        return legacy ? "Автозапуск перенесён из реестра в планировщик задач" : null;
+        return legacy ? "Startup entry migrated from the registry to Task Scheduler" : null;
     }
 
     private static string BuildTaskXml(string exe, string user)
@@ -73,7 +73,7 @@ $"""
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Roblox Blocker: запуск при входе в систему с наивысшими правами</Description>
+    <Description>Roblox Blocker: run at user logon with highest privileges</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>

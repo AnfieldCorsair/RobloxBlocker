@@ -36,10 +36,10 @@ public sealed class MainForm : Form
         Font = new Font("Segoe UI", 9f);
 
         // ---- верхняя панель ----
-        _enabledBox = new CheckBox { Text = "Защита включена", AutoSize = true, Location = new Point(12, 10) };
+        _enabledBox = new CheckBox { Text = "Protection enabled", AutoSize = true, Location = new Point(12, 10) };
         _enabledBox.CheckedChanged += (_, _) => { if (!_loading) SetProtectionEnabled(_enabledBox.Checked); };
 
-        _autostartBox = new CheckBox { Text = "Автозапуск с Windows (без запроса UAC)", AutoSize = true, Location = new Point(12, 38) };
+        _autostartBox = new CheckBox { Text = "Start with Windows (no UAC prompt)", AutoSize = true, Location = new Point(12, 38) };
         _autostartBox.CheckedChanged += (_, _) => { if (!_loading) SetAutostart(_autostartBox.Checked); };
 
         _adminLabel = new Label { AutoSize = true, Location = new Point(260, 14) };
@@ -49,7 +49,7 @@ public sealed class MainForm : Form
         top.Controls.Add(_autostartBox);
         top.Controls.Add(_adminLabel);
 
-        var changePwdBtn = new Button { Text = "Сменить пароль", AutoSize = true, };
+        var changePwdBtn = new Button { Text = "Change password", AutoSize = true, };
         changePwdBtn.Location = new Point(560, 34);
         changePwdBtn.Click += (_, _) => ChangePassword();
         top.Controls.Add(changePwdBtn);
@@ -67,10 +67,10 @@ public sealed class MainForm : Form
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             BackgroundColor = Color.White,
         };
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Процесс", ReadOnly = true, FillWeight = 40 });
-        _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Kill", HeaderText = "1. Убить", FillWeight = 20 });
-        _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Net", HeaderText = "2. Сеть", FillWeight = 20 });
-        _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Ban", HeaderText = "3. Запрет запуска", FillWeight = 25 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Process", ReadOnly = true, FillWeight = 40 });
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Kill", HeaderText = "1. Terminate", FillWeight = 20 });
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Net", HeaderText = "2. Network", FillWeight = 20 });
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Ban", HeaderText = "3. Block launch", FillWeight = 25 });
         _grid.CurrentCellDirtyStateChanged += (_, _) =>
         {
             if (_grid.IsCurrentCellDirty) _grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
@@ -78,9 +78,9 @@ public sealed class MainForm : Form
         _grid.CellValueChanged += (_, e) => OnGridCellChanged(e.RowIndex, e.ColumnIndex);
 
         _newName = new TextBox { Width = 220 };
-        var addBtn = new Button { Text = "Добавить", AutoSize = true };
+        var addBtn = new Button { Text = "Add", AutoSize = true };
         addBtn.Click += (_, _) => AddTypedName();
-        var removeBtn = new Button { Text = "Удалить выбранные", AutoSize = true };
+        var removeBtn = new Button { Text = "Remove selected", AutoSize = true };
         removeBtn.Click += (_, _) => RemoveSelected();
 
         var leftBottom = new FlowLayoutPanel
@@ -107,9 +107,9 @@ public sealed class MainForm : Form
             ShowNodeToolTips = true,
         };
 
-        var refreshBtn = new Button { Text = "Обновить дерево", AutoSize = true };
+        var refreshBtn = new Button { Text = "Refresh process tree", AutoSize = true };
         refreshBtn.Click += (_, _) => RebuildTree();
-        var addCheckedBtn = new Button { Text = "Добавить отмеченные в список", AutoSize = true };
+        var addCheckedBtn = new Button { Text = "Add checked items", AutoSize = true };
         addCheckedBtn.Click += (_, _) => AddCheckedFromTree();
 
         var treeButtons = new FlowLayoutPanel
@@ -127,7 +127,7 @@ public sealed class MainForm : Form
             Dock = DockStyle.Top,
             Height = 26,
             Padding = new Padding(6, 6, 0, 0),
-            Text = "Дочерние процессы запущенных целей. Отметьте нужные и добавьте в список.",
+            Text = "Child processes of running targets. Select the processes you want to add to the target list.",
         };
 
         var rightPanel = new Panel { Dock = DockStyle.Fill };
@@ -149,6 +149,13 @@ public sealed class MainForm : Form
 
         // дескриптор создаём заранее, чтобы логи из фонового потока работали и при скрытом окне
         _ = Handle;
+
+        // Минимизация прячет окно, оставляя защиту работающей в фоне и значок в трее.
+        Resize += (_, _) =>
+        {
+            if (WindowState == FormWindowState.Minimized)
+                Hide();
+        };
 
         VisibleChanged += (_, _) => { if (Visible) ReloadAll(); };
     }
@@ -205,10 +212,10 @@ public sealed class MainForm : Form
 
         bool admin = IsAdmin();
         _adminLabel.Text = admin
-            ? "Права администратора: есть"
-            : "Права администратора: НЕТ (уровни 2 и 3 не работают)";
+            ? "Administrator privileges: available"
+            : "Administrator privileges: NOT available (levels 2 and 3 will not work)";
         if (!_config.HasPassword)
-            _adminLabel.Text += "   |   ПАРОЛЬ НЕ ЗАДАН";
+            _adminLabel.Text += "   |   NO PASSWORD SET";
         _adminLabel.ForeColor = admin && _config.HasPassword ? Color.DarkGreen : Color.Firebrick;
 
         RefreshGrid();
@@ -250,7 +257,7 @@ public sealed class MainForm : Form
 
         _config.Save();
         _enforcer.MarkDirty();
-        Log($"{rule.Name}: убить={Yes(rule.Kill)}, сеть={Yes(rule.Network)}, запрет={Yes(rule.Ban)}");
+        Log($"{rule.Name}: terminate={Yes(rule.Kill)}, network={Yes(rule.Network)}, block launch={Yes(rule.Ban)}");
     }
 
     private void AddTypedName()
@@ -276,7 +283,7 @@ public sealed class MainForm : Form
         foreach (var rule in rules)
         {
             _config.RemoveTarget(rule);
-            Log($"Удалено из списка: {rule.Name}");
+            Log($"Removed from target list: {rule.Name}");
         }
 
         _enforcer.MarkDirty();
@@ -289,17 +296,17 @@ public sealed class MainForm : Form
         switch (result)
         {
             case AddResult.Added:
-                Log($"Добавлено: {name}");
+                Log($"Added: {name}");
                 _enforcer.MarkDirty();
                 break;
             case AddResult.Exists:
-                Log($"Уже в списке: {name}");
+                Log($"Already in the list: {name}");
                 break;
             case AddResult.Protected:
-                Log($"Нельзя добавить системный процесс: {name}");
+                Log($"Cannot add a protected system process: {name}");
                 break;
             default:
-                Log($"Некорректное имя: {input}");
+                Log($"Invalid process name: {input}");
                 break;
         }
     }
@@ -322,7 +329,7 @@ public sealed class MainForm : Form
 
             if (forest.Count == 0)
             {
-                _tree.Nodes.Add(new TreeNode("Целевые процессы сейчас не запущены"));
+                _tree.Nodes.Add(new TreeNode("No target processes are currently running"));
             }
 
             foreach (var root in forest)
@@ -335,7 +342,7 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             _tree.Nodes.Clear();
-            _tree.Nodes.Add(new TreeNode("Не удалось получить список процессов: " + ex.Message));
+            _tree.Nodes.Add(new TreeNode("Could not retrieve the process list: " + ex.Message));
         }
         finally
         {
@@ -362,7 +369,7 @@ public sealed class MainForm : Form
 
         if (names.Count == 0)
         {
-            Log("В дереве ничего не отмечено");
+            Log("No processes are checked in the tree");
             return;
         }
 
@@ -389,18 +396,18 @@ public sealed class MainForm : Form
         _config.SetEnabled(value);
         _enforcer.MarkDirty();
         _onStateChanged();
-        Log(value ? "Защита включена" : "Защита выключена: правила сети и запрета будут сняты");
+        Log(value ? "Protection enabled" : "Protection disabled: network and launch restrictions will be removed");
     }
 
     private void ChangePassword()
     {
         // смена пароля требует знать старый (если он задан)
-        if (_config.HasPassword && !PasswordDialog.Ask(_config, "Смена пароля: введите текущий пароль"))
+        if (_config.HasPassword && !PasswordDialog.Ask(_config, "Change password: enter the current password"))
             return;
 
-        if (PasswordDialog.SetNew(_config, "Roblox Blocker: новый пароль"))
+        if (PasswordDialog.SetNew(_config, "Roblox Blocker: new password"))
         {
-            Log("Пароль настроек изменён");
+            Log("Settings password changed");
             ReloadAll();
         }
     }
@@ -410,11 +417,11 @@ public sealed class MainForm : Form
         try
         {
             Autostart.SetEnabled(value);
-            Log(value ? "Автозапуск включён (планировщик задач)" : "Автозапуск выключен");
+            Log(value ? "Startup enabled (Task Scheduler)" : "Startup disabled");
         }
         catch (Exception ex)
         {
-            Log("Не удалось изменить автозапуск: " + ex.Message);
+            Log("Could not update startup settings: " + ex.Message);
             _loading = true;
             _autostartBox.Checked = !value;
             _loading = false;
@@ -431,5 +438,5 @@ public sealed class MainForm : Form
 
     private static bool IsChecked(DataGridViewCell cell) => cell.Value is bool b && b;
 
-    private static string Yes(bool value) => value ? "да" : "нет";
+    private static string Yes(bool value) => value ? "yes" : "no";
 }

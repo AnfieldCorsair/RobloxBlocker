@@ -30,7 +30,7 @@ public static class Ifeo
                 string? current = key.GetValue(ValueName) as string;
                 if (current != null && !string.Equals(current, Marker, StringComparison.OrdinalIgnoreCase))
                 {
-                    error = $"для этого файла уже назначен другой отладчик: {current}";
+                    error = $"A different debugger is already configured for this file: {current}";
                     return false;
                 }
 

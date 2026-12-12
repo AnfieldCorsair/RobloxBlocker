@@ -4,7 +4,7 @@ using System.Windows.Forms;
 namespace RobloxBlocker;
 
 /// <summary>
-/// Приложение живёт в трее. В меню трея только «Открыть» и «Выход»,
+/// Приложение живёт в трее. Из меню можно открыть или скрыть окно и завершить приложение;
 /// все настройки находятся в главном окне, которое открывается по паролю.
 /// </summary>
 public sealed class TrayApp : ApplicationContext
@@ -30,15 +30,18 @@ public sealed class TrayApp : ApplicationContext
         }
         catch (Exception ex)
         {
-            _form.Log("Не удалось обновить автозапуск: " + ex.Message);
+            _form.Log("Could not update startup settings: " + ex.Message);
         }
 
         var menu = new ContextMenuStrip();
-        var openItem = new ToolStripMenuItem("Открыть");
+        var openItem = new ToolStripMenuItem("Open");
         openItem.Click += (_, _) => ShowWindow();
-        var exitItem = new ToolStripMenuItem("Выход");
+        var hideItem = new ToolStripMenuItem("Hide to tray");
+        hideItem.Click += (_, _) => _form.Hide();
+        var exitItem = new ToolStripMenuItem("Exit");
         exitItem.Click += (_, _) => ExitApplication();
         menu.Items.Add(openItem);
+        menu.Items.Add(hideItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(exitItem);
 
@@ -70,7 +73,7 @@ public sealed class TrayApp : ApplicationContext
         _tray.Icon = icon;
         _icon?.Dispose();
         _icon = icon;
-        _tray.Text = _config.Enabled ? "Roblox Blocker: защита включена" : "Roblox Blocker: защита выключена";
+        _tray.Text = _config.Enabled ? "Roblox Blocker: protection enabled" : "Roblox Blocker: protection disabled";
     }
 
     /// <summary>Окно открывается только после ввода пароля (один раз за сеанс программы).</summary>
@@ -82,10 +85,10 @@ public sealed class TrayApp : ApplicationContext
         if (!_config.HasPassword)
         {
             // первый запуск: предлагаем задать пароль; если отказались, окно открывается без защиты
-            if (PasswordDialog.SetNew(_config, "Roblox Blocker: первый запуск"))
-                _form.Log("Пароль настроек задан");
+            if (PasswordDialog.SetNew(_config, "Roblox Blocker: first run"))
+                _form.Log("Settings password has been set");
             else
-                _form.Log("Пароль не задан: настройки не защищены");
+                _form.Log("No password set: settings are unprotected");
             _unlocked = true;
             return true;
         }
@@ -110,7 +113,7 @@ public sealed class TrayApp : ApplicationContext
 
     private void ExitApplication()
     {
-        if (_config.HasPassword && !PasswordDialog.Ask(_config, "Roblox Blocker: выход"))
+        if (_config.HasPassword && !PasswordDialog.Ask(_config, "Roblox Blocker: exit"))
             return;
 
         _enforcer.Stop();

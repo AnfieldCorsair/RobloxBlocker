@@ -32,7 +32,7 @@ public sealed class PasswordDialog : Form
 
         if (confirmNew)
         {
-            var label2 = new Label { Text = "Повторите пароль:", AutoSize = true, Location = new Point(12, 68) };
+            var label2 = new Label { Text = "Confirm password:", AutoSize = true, Location = new Point(12, 68) };
             Controls.Add(label2);
 
             _second = new TextBox { UseSystemPasswordChar = true, Location = new Point(12, 92), Width = 336 };
@@ -41,7 +41,7 @@ public sealed class PasswordDialog : Form
 
         int buttonsTop = confirmNew ? 130 : 80;
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(180, buttonsTop), Width = 80 };
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Location = new Point(268, buttonsTop), Width = 80 };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(268, buttonsTop), Width = 80 };
         Controls.Add(ok);
         Controls.Add(cancel);
         AcceptButton = ok;
@@ -55,14 +55,14 @@ public sealed class PasswordDialog : Form
     {
         while (true)
         {
-            using var dlg = new PasswordDialog(title, "Введите пароль:", confirmNew: false);
+            using var dlg = new PasswordDialog(title, "Enter password:", confirmNew: false);
             if (dlg.ShowDialog() != DialogResult.OK)
                 return false;
 
             if (config.VerifyPassword(dlg.Password))
                 return true;
 
-            MessageBox.Show("Неверный пароль", title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("Incorrect password", title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             // задержка против перебора
             Thread.Sleep(WrongPasswordDelayMs);
         }
@@ -73,19 +73,19 @@ public sealed class PasswordDialog : Form
     {
         while (true)
         {
-            using var dlg = new PasswordDialog(title, "Придумайте пароль настроек:", confirmNew: true);
+            using var dlg = new PasswordDialog(title, "Create a settings password:", confirmNew: true);
             if (dlg.ShowDialog() != DialogResult.OK)
                 return false;
 
             if (dlg.Password.Length < MinLength)
             {
-                MessageBox.Show($"Пароль должен быть не короче {MinLength} символов", title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show($"Password must be at least {MinLength} characters long", title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 continue;
             }
 
             if (dlg.Password != dlg._second!.Text)
             {
-                MessageBox.Show("Пароли не совпадают", title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Passwords do not match", title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 continue;
             }
 

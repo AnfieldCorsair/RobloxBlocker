@@ -44,7 +44,7 @@ public static class Firewall
             using var proc = Process.Start(psi);
             if (proc == null)
             {
-                error = "не удалось запустить netsh";
+                error = "Could not start netsh";
                 return false;
             }
 
@@ -55,7 +55,7 @@ public static class Firewall
                 return true;
             }
 
-            error = $"netsh вернул код {proc.ExitCode}";
+            error = $"netsh returned exit code {proc.ExitCode}";
             return false;
         }
         catch (Exception ex)

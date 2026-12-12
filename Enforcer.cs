@@ -71,7 +71,7 @@ public sealed class Enforcer
             }
             catch (Exception ex)
             {
-                Log("Ошибка движка: " + ex.Message);
+                Log("Enforcer error: " + ex.Message);
             }
 
             lock (_wake)
@@ -158,7 +158,7 @@ public sealed class Enforcer
         try
         {
             p.Kill();
-            LogThrottled("kill:" + rule.Name, $"Завершён: {rule.Name} (PID {p.Id})");
+            LogThrottled("kill:" + rule.Name, $"Terminated: {rule.Name} (PID {p.Id})");
         }
         catch (InvalidOperationException)
         {
@@ -166,7 +166,7 @@ public sealed class Enforcer
         }
         catch (Win32Exception)
         {
-            LogThrottled("denied:" + rule.Name, $"Нет прав завершить {rule.Name}. Запустите программу от администратора");
+            LogThrottled("denied:" + rule.Name, $"Permission denied while terminating {rule.Name}. Run the app as administrator");
         }
     }
 
@@ -198,7 +198,7 @@ public sealed class Enforcer
             }
 
             Firewall.RemoveBlock(path);
-            Log($"Сеть снова разрешена: {Path.GetFileName(path)}");
+            Log($"Network access restored: {Path.GetFileName(path)}");
         }
 
         foreach (var path in desired)
@@ -209,12 +209,12 @@ public sealed class Enforcer
             if (Firewall.AddBlock(path, out string error))
             {
                 result.Add(path);
-                Log($"Сеть заблокирована: {Path.GetFileName(path)}");
+                Log($"Network blocked: {Path.GetFileName(path)}");
             }
             else
             {
                 _failedPaths.Add(path);
-                Log($"Не удалось заблокировать сеть ({Path.GetFileName(path)}): {error}");
+                Log($"Could not block network access ({Path.GetFileName(path)}): {error}");
             }
         }
 
@@ -274,11 +274,11 @@ public sealed class Enforcer
             }
 
             if (Ifeo.Set(name, ban: false, out string error))
-                Log($"Запуск разрешён: {name}");
+                Log($"Launch allowed: {name}");
             else
             {
                 result.Add(name);
-                Log($"Не удалось снять запрет {name}: {error}");
+                Log($"Could not remove launch restriction for {name}: {error}");
             }
         }
 
@@ -290,11 +290,11 @@ public sealed class Enforcer
             if (Ifeo.Set(name, ban: true, out string error))
             {
                 result.Add(name);
-                Log($"Запуск запрещён: {name}");
+                Log($"Launch blocked: {name}");
             }
             else
             {
-                Log($"Не удалось запретить запуск {name}: {error}");
+                Log($"Could not block launch of {name}: {error}");
             }
         }
 
