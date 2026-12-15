@@ -9,10 +9,12 @@ namespace RobloxBlocker;
 public static class Firewall
 {
     private const string RulePrefix = "RBlk: ";
+    private static readonly string NetshPath = Path.Combine(Environment.SystemDirectory, "netsh.exe");
 
     public static bool AddBlock(string exePath, out string error)
     {
-        RemoveBlock(exePath); // на случай старых дублей
+        if (!RemoveBlock(exePath, out error))
+            return false;
 
         string name = RulePrefix + exePath;
         foreach (string dir in new[] { "out", "in" })
@@ -25,17 +27,30 @@ public static class Firewall
         return true;
     }
 
-    public static void RemoveBlock(string exePath)
+    public static bool RemoveBlock(string exePath, out string error)
     {
-        // если правила нет, netsh вернёт ошибку - это нормально
-        Netsh($"advfirewall firewall delete rule name=\"{RulePrefix}{exePath}\" program=\"{exePath}\"", out _);
+        string name = RulePrefix + exePath;
+        if (!File.Exists(NetshPath))
+        {
+            error = "netsh.exe was not found in the Windows system directory";
+            return false;
+        }
+
+        // netsh reports a non-zero exit code when no matching rule exists; treat that as already clean.
+        if (!Netsh($"advfirewall firewall show rule name=\"{name}\"", out _))
+        {
+            error = "";
+            return true;
+        }
+
+        return Netsh($"advfirewall firewall delete rule name=\"{name}\" program=\"{exePath}\"", out error);
     }
 
     private static bool Netsh(string arguments, out string error)
     {
         try
         {
-            var psi = new ProcessStartInfo("netsh.exe", arguments)
+            var psi = new ProcessStartInfo(NetshPath, arguments)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,

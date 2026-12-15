@@ -2,7 +2,7 @@
 
 **Application language: English.** [Русская версия](README.ru.md) · [Home](README.md)
 
-Roblox Blocker is a Windows utility that helps restrict Roblox processes. It can terminate selected processes, block their network access through Windows Firewall, and prevent them from launching by using the system Image File Execution Options (IFEO).
+Roblox Blocker is a Windows utility that helps restrict Roblox processes. Its UI is built with Avalonia 12.2 and is currently English-only. The enforcement features rely on Windows APIs, so the current build targets Windows. It can terminate selected processes, block their network access through Windows Firewall, and prevent launch by using Image File Execution Options (IFEO).
 
 ## Features
 
@@ -14,17 +14,17 @@ Each target can use one or more of these independently configurable protection l
 
 The default targets are `RobloxPlayerBeta.exe`, `RobloxPlayerLauncher.exe`, `RobloxStudioBeta.exe`, and `RobloxStudioLauncherBeta.exe`. Targets can be edited in the main window; the process tree helps find child processes.
 
-The app also provides a settings password, Task Scheduler startup, an event log, and a system-tray status icon. Closing or minimizing the window hides it to the tray; reopen it from the tray icon menu.
+The app also provides a settings password, Task Scheduler startup, an event log, and a system-tray status icon. Closing or minimizing the window hides it to the tray; reopen it from the tray icon menu. **Restore all rules** disables protection and removes Roblox Blocker-managed Firewall and IFEO entries for all recorded targets while preserving the target list and password. The activity log includes timings for process scans, rule synchronization, process-tree refreshes, startup changes, and rule restoration.
 
 ## Requirements
 
 - Windows 10 or 11.
-- .NET 8 for Windows when using a framework-dependent build. A self-contained publish includes the runtime.
+- .NET 10 for Windows when using a framework-dependent build. A self-contained publish includes the runtime.
 - Administrator privileges are required for firewall and IFEO operations. The app requests elevation at startup.
 
 ## Build
 
-Install the .NET 8 SDK, then run these commands from the project directory:
+Install the .NET 10 SDK, then run these commands from the project directory:
 
 ```powershell
 dotnet restore
@@ -37,7 +37,7 @@ To publish a self-contained build for 64-bit Windows:
 dotnet publish -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
 ```
 
-The output is in `bin/Release/net8.0-windows/win-x64/publish/`. Replace `win-x64` with the appropriate RID for another architecture, such as `win-arm64`.
+The output is in `bin/Release/net10.0-windows/win-x64/publish/`. Replace `win-x64` with the appropriate RID for another architecture, such as `win-arm64`.
 
 ## First run
 

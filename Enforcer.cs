@@ -10,6 +10,12 @@ namespace RobloxBlocker;
 ///   3 - запрет запуска через IFEO (при изменениях и каждые 30 с).
 /// Работает в собственном потоке и не зависит от окна.
 /// </summary>
+public sealed record RestoreAllResult(
+    int FirewallPathsRestored,
+    int LaunchEntriesCleared,
+    IReadOnlyList<string> Failures,
+    long ElapsedMilliseconds);
+
 public sealed class Enforcer
 {
     private static readonly TimeSpan FullSyncInterval = TimeSpan.FromSeconds(30);
@@ -19,6 +25,7 @@ public sealed class Enforcer
     private readonly Config _config;
     private readonly Thread _thread;
     private readonly object _wake = new();
+    private readonly object _operationLock = new();
     private readonly Dictionary<string, DateTime> _lastLog = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _runningNetPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _failedPaths = new(StringComparer.OrdinalIgnoreCase);
@@ -37,13 +44,20 @@ public sealed class Enforcer
 
     public void Start() => _thread.Start();
 
-    public void Stop()
+    public long Stop()
     {
+        var timer = Stopwatch.StartNew();
         lock (_wake)
         {
             _stop = true;
             Monitor.PulseAll(_wake);
         }
+
+        bool stopped = !_thread.IsAlive || _thread.Join(TimeSpan.FromSeconds(5));
+        timer.Stop();
+        if (!stopped)
+            Log("Enforcer shutdown timed out after 5 seconds.");
+        return timer.ElapsedMilliseconds;
     }
 
     /// <summary>Пересинхронизировать сеть и запреты (после изменения настроек).</summary>
@@ -54,6 +68,62 @@ public sealed class Enforcer
             _dirty = true;
             Monitor.PulseAll(_wake);
         }
+    }
+
+    /// <summary>
+    /// Disables enforcement and removes all firewall/IFEO entries recorded as managed by this app.
+    /// The target list and password are intentionally preserved.
+    /// </summary>
+    public RestoreAllResult RestoreAllManagedRules()
+    {
+        var timer = Stopwatch.StartNew();
+        int firewallCleared = 0;
+        int launchCleared = 0;
+        var failures = new List<string>();
+
+        lock (_operationLock)
+        {
+            _config.SetEnabled(false);
+            _runningNetPaths.Clear();
+            _failedPaths.Clear();
+
+            var remainingFirewall = new List<string>();
+            foreach (string path in _config.GetAppliedFirewall().Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (Firewall.RemoveBlock(path, out string error))
+                {
+                    firewallCleared++;
+                    Log($"Network rule restored: {Path.GetFileName(path)}");
+                }
+                else
+                {
+                    remainingFirewall.Add(path);
+                    failures.Add($"Firewall rule for {path}: {error}");
+                }
+            }
+            _config.SetAppliedFirewall(remainingFirewall);
+
+            var remainingLaunch = new List<string>();
+            foreach (string name in _config.GetAppliedBans().Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (Ifeo.Set(name, ban: false, out string error))
+                {
+                    launchCleared++;
+                    Log($"Launch restriction removed: {name}");
+                }
+                else
+                {
+                    remainingLaunch.Add(name);
+                    failures.Add($"Launch restriction for {name}: {error}");
+                }
+            }
+            _config.SetAppliedBans(remainingLaunch);
+        }
+
+        MarkDirty();
+        timer.Stop();
+        Log($"Timing: restore-all operation took {timer.ElapsedMilliseconds} ms.");
+        return new RestoreAllResult(firewallCleared, launchCleared, failures, timer.ElapsedMilliseconds);
     }
 
     private void Loop()
@@ -67,7 +137,8 @@ public sealed class Enforcer
 
             try
             {
-                Tick();
+                lock (_operationLock)
+                    Tick();
             }
             catch (Exception ex)
             {
@@ -84,6 +155,7 @@ public sealed class Enforcer
 
     private void Tick()
     {
+        var tickTimer = Stopwatch.StartNew();
         bool dirty;
         lock (_wake)
         {
@@ -111,6 +183,7 @@ public sealed class Enforcer
         bool newPath = false;
 
         // ---- уровень 1 (и поиск путей для уровня 2) ----
+        var processTimer = Stopwatch.StartNew();
         Process[] procs = Process.GetProcesses();
         try
         {
@@ -138,16 +211,33 @@ public sealed class Enforcer
         finally
         {
             foreach (var p in procs) p.Dispose();
+            processTimer.Stop();
         }
 
         // ---- уровни 2 и 3: синхронизация по событию или раз в 30 с ----
         bool needSync = dirty || newPath || DateTime.UtcNow - _lastFullSync > FullSyncInterval;
+        long firewallMs = 0;
+        long launchMs = 0;
         if (needSync)
         {
             _lastFullSync = DateTime.UtcNow;
             _failedPaths.Clear();
+
+            var firewallTimer = Stopwatch.StartNew();
             SyncFirewall(snap.Targets, enabled);
+            firewallTimer.Stop();
+            firewallMs = firewallTimer.ElapsedMilliseconds;
+
+            var launchTimer = Stopwatch.StartNew();
             SyncBans(snap.Targets, enabled);
+            launchTimer.Stop();
+            launchMs = launchTimer.ElapsedMilliseconds;
+        }
+
+        tickTimer.Stop();
+        if (needSync || tickTimer.ElapsedMilliseconds >= 250)
+        {
+            Log($"Timing: process scan={processTimer.ElapsedMilliseconds} ms; firewall sync={firewallMs} ms; IFEO sync={launchMs} ms; total tick={tickTimer.ElapsedMilliseconds} ms.");
         }
     }
 
@@ -197,8 +287,13 @@ public sealed class Enforcer
                 continue;
             }
 
-            Firewall.RemoveBlock(path);
-            Log($"Network access restored: {Path.GetFileName(path)}");
+            if (Firewall.RemoveBlock(path, out string error))
+                Log($"Network access restored: {Path.GetFileName(path)}");
+            else
+            {
+                result.Add(path);
+                Log($"Could not restore network access for {Path.GetFileName(path)}: {error}");
+            }
         }
 
         foreach (var path in desired)

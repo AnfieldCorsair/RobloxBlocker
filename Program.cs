@@ -1,20 +1,23 @@
+using Avalonia;
+using Avalonia.Controls;
+
 namespace RobloxBlocker;
 
 internal static class Program
 {
+    public static bool StartInTray { get; private set; }
+
     [STAThread]
-    private static void Main(string[] args)
+    public static int Main(string[] args)
     {
-        // Одна копия приложения на пользователя
         using var mutex = new Mutex(true, @"Local\RobloxBlocker_SingleInstance", out bool isFirst);
         if (!isFirst)
-            return;
+            return 0;
 
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
-
-        // При автозапуске (ключ --tray) окно не показываем, живём только в трее
-        bool startHidden = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
-        Application.Run(new TrayApp(showWindow: !startHidden));
+        StartInTray = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
     }
+
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
 }

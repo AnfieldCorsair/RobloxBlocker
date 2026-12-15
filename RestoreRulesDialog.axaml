@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RobloxBlocker.RestoreRulesDialog"
+        Title="Restore all app rules"
+        Width="500" Height="300" MinWidth="500" MinHeight="300"
+        CanResize="False" WindowStartupLocation="CenterOwner"
+        Background="#F3F6FC">
+  <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14" Padding="24" Margin="14">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <TextBlock Text="Restore all managed restrictions?" FontSize="20" FontWeight="Bold" Foreground="#172033" />
+      <StackPanel Grid.Row="1" Spacing="10" Margin="0,14,0,14">
+        <TextBlock Text="This disables protection and removes Roblox Blocker firewall and launch-block rules for every tracked application." TextWrapping="Wrap" Foreground="#334155" />
+        <TextBlock Text="Your target list and settings password will be kept. You can enable protection again later." TextWrapping="Wrap" Foreground="#64748B" />
+        <TextBlock Text="If Windows refuses to remove a rule, the app will report it and keep the failed entry for another cleanup attempt." TextWrapping="Wrap" Foreground="#9A3412" />
+      </StackPanel>
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="Cancel" Click="CancelClicked" Padding="14,7" />
+        <Button Content="Restore all" Click="ConfirmClicked" Padding="14,7" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

@@ -1,27 +1,35 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>RobloxBlocker</AssemblyName>
     <RootNamespace>RobloxBlocker</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Product>Roblox Blocker</Product>
     <Description>Windows utility for managing Roblox process, firewall, and launch restrictions.</Description>
     <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/AnfieldCorsair/RobloxBlocker</RepositoryUrl>
-    <!-- Требуются права администратора: брандмауэр и HKLM (уровни 2 и 3) -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- позволяет собирать WinForms-проект на не-Windows машине (для проверки) -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="System.Management" Version="10.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <!-- Exclude legacy WinForms files when upgrading an existing checkout in place. -->
+  <ItemGroup>
+    <Compile Remove="MainForm.cs;PasswordDialog.cs;ShieldIcon.cs" />
+  </ItemGroup>
 </Project>

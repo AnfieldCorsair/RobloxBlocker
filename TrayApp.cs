@@ -1,133 +1,144 @@
-using System.Drawing;
-using System.Windows.Forms;
+using System.Windows.Input;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 
 namespace RobloxBlocker;
 
-/// <summary>
-/// Приложение живёт в трее. Из меню можно открыть или скрыть окно и завершить приложение;
-/// все настройки находятся в главном окне, которое открывается по паролю.
-/// </summary>
-public sealed class TrayApp : ApplicationContext
+public sealed class TrayApp
 {
-    private readonly Config _config = new();
+    private readonly IClassicDesktopStyleApplicationLifetime _desktop;
+    private readonly TrayIcon _trayIcon;
+    private readonly Config _config;
     private readonly Enforcer _enforcer;
-    private readonly MainForm _form;
-    private readonly NotifyIcon _tray;
-    private Icon? _icon;
+    private readonly MainWindow _window;
     private bool _unlocked;
+    private bool _exiting;
 
-    public TrayApp(bool showWindow)
+    public TrayApp(IClassicDesktopStyleApplicationLifetime desktop, TrayIcon trayIcon)
     {
+        _desktop = desktop;
+        _trayIcon = trayIcon;
+        _config = new Config();
         _enforcer = new Enforcer(_config);
-        _form = new MainForm(_config, _enforcer, UpdateIcon);
-        _enforcer.Logged += _form.Log;
+        _desktop.Exit += (_, _) => _enforcer.Stop();
 
+        string? migrated = null;
         try
         {
-            string? migrated = Autostart.SyncOnStartup();
-            if (migrated != null)
-                _form.Log(migrated);
+            migrated = Autostart.SyncOnStartup();
         }
         catch (Exception ex)
         {
-            _form.Log("Could not update startup settings: " + ex.Message);
+            migrated = "Could not update startup settings: " + ex.Message;
         }
 
-        var menu = new ContextMenuStrip();
-        var openItem = new ToolStripMenuItem("Open");
-        openItem.Click += (_, _) => ShowWindow();
-        var hideItem = new ToolStripMenuItem("Hide to tray");
-        hideItem.Click += (_, _) => _form.Hide();
-        var exitItem = new ToolStripMenuItem("Exit");
-        exitItem.Click += (_, _) => ExitApplication();
-        menu.Items.Add(openItem);
-        menu.Items.Add(hideItem);
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(exitItem);
+        _window = new MainWindow(_config, _enforcer, UpdateTrayStatus);
+        if (migrated != null)
+            _window.Log(migrated);
 
-        _tray = new NotifyIcon
-        {
-            ContextMenuStrip = menu,
-            Text = "Roblox Blocker",
-        };
-        _tray.MouseClick += (_, e) =>
-        {
-            if (e.Button == MouseButtons.Left) ShowWindow();
-        };
-        _tray.DoubleClick += (_, _) => ShowWindow();
-
-        UpdateIcon();
-        _tray.Visible = true;
-
-        _enforcer.Start();
-
-        if (showWindow)
-            ShowWindow();
-
-        ThreadExit += (_, _) => Cleanup();
+        _trayIcon.Command = new CallbackCommand(() => _ = ShowWindowAsync());
+        _trayIcon.Menu = CreateTrayMenu();
+        _trayIcon.ToolTipText = _config.Enabled
+            ? "Roblox Blocker — protection enabled"
+            : "Roblox Blocker — protection disabled";
+        _desktop.MainWindow = _window;
     }
 
-    private void UpdateIcon()
+    public void Start(bool showWindow)
     {
-        var icon = ShieldIcon.Create(_config.Enabled);
-        _tray.Icon = icon;
-        _icon?.Dispose();
-        _icon = icon;
-        _tray.Text = _config.Enabled ? "Roblox Blocker: protection enabled" : "Roblox Blocker: protection disabled";
+        _enforcer.Start();
+        if (showWindow)
+            _ = ShowWindowAsync();
     }
 
-    /// <summary>Окно открывается только после ввода пароля (один раз за сеанс программы).</summary>
-    private bool EnsureUnlocked()
+    public async Task ShowWindowAsync()
+    {
+        bool wasVisible = _window.IsVisible;
+        if (!wasVisible)
+            _window.Show();
+
+        if (!await EnsureUnlockedAsync())
+        {
+            if (!wasVisible)
+                _window.Hide();
+            return;
+        }
+
+        if (_window.WindowState == WindowState.Minimized)
+            _window.WindowState = WindowState.Normal;
+        _window.ReloadState();
+        _window.Show();
+        _window.Activate();
+    }
+
+    public void HideWindow() => _window.Hide();
+
+    public async Task ExitAsync()
+    {
+        if (_exiting)
+            return;
+
+        bool wasVisible = _window.IsVisible;
+        if (_config.HasPassword)
+        {
+            if (!wasVisible)
+                _window.Show();
+            if (!await PasswordDialog.AskAsync(_config, _window, "Confirm exit"))
+            {
+                if (!wasVisible)
+                    _window.Hide();
+                return;
+            }
+        }
+
+        _exiting = true;
+        long stopMs = _enforcer.Stop();
+        _window.Log($"Timing: enforcer stopped in {stopMs} ms.");
+        _window.CloseForExit();
+        _desktop.Shutdown();
+    }
+
+    private async Task<bool> EnsureUnlockedAsync()
     {
         if (_unlocked)
             return true;
 
         if (!_config.HasPassword)
         {
-            // первый запуск: предлагаем задать пароль; если отказались, окно открывается без защиты
-            if (PasswordDialog.SetNew(_config, "Roblox Blocker: first run"))
-                _form.Log("Settings password has been set");
+            if (await PasswordDialog.SetNewAsync(_config, _window, "First run: set a settings password"))
+                _window.Log("Settings password set.");
             else
-                _form.Log("No password set: settings are unprotected");
+                _window.Log("No password set; settings are not protected.");
             _unlocked = true;
             return true;
         }
 
-        if (!PasswordDialog.Ask(_config, "Roblox Blocker"))
+        if (!await PasswordDialog.AskAsync(_config, _window, "Unlock settings"))
             return false;
 
         _unlocked = true;
         return true;
     }
 
-    private void ShowWindow()
-    {
-        if (!EnsureUnlocked())
-            return;
+    private void UpdateTrayStatus(bool enabled) =>
+        _trayIcon.ToolTipText = enabled
+            ? "Roblox Blocker — protection enabled"
+            : "Roblox Blocker — protection disabled";
 
-        if (_form.WindowState == FormWindowState.Minimized)
-            _form.WindowState = FormWindowState.Normal;
-        _form.Show();
-        _form.Activate();
+    private NativeMenu CreateTrayMenu()
+    {
+        var menu = new NativeMenu();
+        menu.Items.Add(new NativeMenuItem { Header = "Open", Command = new CallbackCommand(() => _ = ShowWindowAsync()) });
+        menu.Items.Add(new NativeMenuItem { Header = "Hide window", Command = new CallbackCommand(HideWindow) });
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(new NativeMenuItem { Header = "Exit", Command = new CallbackCommand(() => _ = ExitAsync()) });
+        return menu;
     }
 
-    private void ExitApplication()
+    private sealed class CallbackCommand(Action action) : ICommand
     {
-        if (_config.HasPassword && !PasswordDialog.Ask(_config, "Roblox Blocker: exit"))
-            return;
-
-        _enforcer.Stop();
-        _form.ExitApplication();
-        // правила брандмауэра и запреты остаются: они действуют и без запущенной программы
-        ExitThread();
-    }
-
-    private void Cleanup()
-    {
-        _tray.Visible = false;
-        _tray.Dispose();
-        _icon?.Dispose();
-        if (!_form.IsDisposed)
-            _form.Dispose();
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => action();
     }
 }
