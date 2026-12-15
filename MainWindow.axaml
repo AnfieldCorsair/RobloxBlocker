@@ -6,40 +6,46 @@
         Width="1180" Height="780"
         MinWidth="940" MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="#F3F6FC">
+        Background="{DynamicResource AppWindowBrush}" Foreground="{DynamicResource AppTextBrush}">
   <Grid RowDefinitions="Auto,*,190" Margin="22">
-    <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1"
+    <Border Grid.Row="0" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
             CornerRadius="14" Padding="18" Margin="0,0,0,16">
-      <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
+      <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto">
         <StackPanel Spacing="3">
-          <TextBlock Text="Roblox Blocker" FontSize="24" FontWeight="Bold" Foreground="#172033" />
-          <TextBlock Text="Manage process, network, and launch restrictions" Foreground="#64748B" />
+          <TextBlock Text="Roblox Blocker" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource AppTextBrush}" />
+          <TextBlock x:Name="AppSubtitle" Text="Manage process, network, and launch restrictions" Foreground="{DynamicResource AppMutedTextBrush}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
           <CheckBox x:Name="ProtectionToggle" Content="Protection enabled" VerticalAlignment="Center" />
           <CheckBox x:Name="AutostartToggle" Content="Start with Windows" VerticalAlignment="Center" />
           <Button x:Name="ChangePasswordButton" Content="Change password" Padding="14,8" />
         </StackPanel>
-        <TextBlock x:Name="AdminStatus" Grid.Row="1" Margin="0,12,12,0"
-                   Foreground="#64748B" FontSize="12" />
-        <Button x:Name="RestoreRulesButton" Grid.Row="1" Grid.Column="1" Content="Restore all rules"
-                Margin="0,8,0,0" Padding="12,6" ToolTip.Tip="Disable protection and remove Roblox Blocker firewall and launch rules." />
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Margin="0,14,0,4" VerticalAlignment="Center">
+          <TextBlock x:Name="ThemeLabel" Text="Theme" VerticalAlignment="Center" />
+          <ComboBox x:Name="ThemeSelector" Width="112" SelectedIndex="0" />
+          <TextBlock x:Name="LanguageLabel" Text="Language" Margin="12,0,0,0" VerticalAlignment="Center" />
+          <ComboBox x:Name="LanguageSelector" Width="126" SelectedIndex="0" />
+        </StackPanel>
+        <TextBlock x:Name="AdminStatus" Grid.Row="2" Margin="0,10,12,0"
+                   Foreground="{DynamicResource AppMutedTextBrush}" FontSize="12" />
+        <Button x:Name="RestoreRulesButton" Grid.Row="2" Grid.Column="1" Content="Restore all rules"
+                Margin="0,6,0,0" Padding="12,6" ToolTip.Tip="Disable protection and remove Roblox Blocker firewall and launch rules." />
       </Grid>
     </Border>
 
     <Grid Grid.Row="1" ColumnDefinitions="1.15*,*" Margin="0,0,0,16">
-      <Border Grid.Column="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1"
+      <Border Grid.Column="0" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
               CornerRadius="14" Padding="16" Margin="0,0,8,0">
         <Grid RowDefinitions="Auto,Auto,*,Auto">
           <StackPanel Spacing="3" Margin="0,0,0,12">
-            <TextBlock Text="Blocked processes" FontSize="17" FontWeight="SemiBold" Foreground="#172033" />
-            <TextBlock Text="Choose what Roblox processes should be restricted." Foreground="#64748B" FontSize="12" />
+            <TextBlock x:Name="BlockedProcessesTitle" Text="Blocked processes" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" />
+            <TextBlock x:Name="BlockedProcessesHint" Text="Choose what Roblox processes should be restricted." Foreground="{DynamicResource AppMutedTextBrush}" FontSize="12" />
           </StackPanel>
           <Grid Grid.Row="1" ColumnDefinitions="2*,Auto,Auto,Auto,Auto" Margin="2,0,2,6">
-            <TextBlock Text="Process" Foreground="#64748B" FontSize="11" FontWeight="SemiBold" />
-            <TextBlock Grid.Column="1" Text="Terminate" Foreground="#64748B" FontSize="11" Margin="4,0" />
-            <TextBlock Grid.Column="2" Text="Network" Foreground="#64748B" FontSize="11" Margin="4,0" />
-            <TextBlock Grid.Column="3" Text="Block launch" Foreground="#64748B" FontSize="11" Margin="4,0" />
+            <TextBlock x:Name="ProcessHeader" Text="Process" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="11" FontWeight="SemiBold" />
+            <TextBlock x:Name="TerminateHeader" Grid.Column="1" Text="Terminate" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="11" Margin="4,0" />
+            <TextBlock x:Name="NetworkHeader" Grid.Column="2" Text="Network" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="11" Margin="4,0" />
+            <TextBlock x:Name="LaunchHeader" Grid.Column="3" Text="Block launch" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="11" Margin="4,0" />
             <TextBlock Grid.Column="4" Text="" />
           </Grid>
           <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -52,12 +58,12 @@
         </Grid>
       </Border>
 
-      <Border Grid.Column="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1"
+      <Border Grid.Column="1" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
               CornerRadius="14" Padding="16" Margin="8,0,0,0">
         <Grid RowDefinitions="Auto,Auto,*">
           <StackPanel Spacing="3" Margin="0,0,0,10">
-            <TextBlock Text="Process tree" FontSize="17" FontWeight="SemiBold" Foreground="#172033" />
-            <TextBlock Text="Select child processes to add them as targets." Foreground="#64748B" FontSize="12" />
+            <TextBlock x:Name="ProcessTreeTitle" Text="Process tree" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" />
+            <TextBlock x:Name="ProcessTreeHint" Text="Select child processes to add them as targets." Foreground="{DynamicResource AppMutedTextBrush}" FontSize="12" />
           </StackPanel>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
             <Button x:Name="RefreshTreeButton" Content="Refresh" Padding="12,7" />
@@ -68,10 +74,10 @@
       </Border>
     </Grid>
 
-    <Border Grid.Row="2" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14" Padding="14">
+    <Border Grid.Row="2" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="14">
       <Grid RowDefinitions="Auto,*">
         <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,8">
-          <TextBlock Text="Activity log" FontSize="15" FontWeight="SemiBold" Foreground="#172033" />
+          <TextBlock x:Name="ActivityLogTitle" Text="Activity log" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" />
           <Button x:Name="ClearLogButton" Grid.Column="1" Content="Clear" Padding="10,4" />
         </Grid>
         <ScrollViewer x:Name="LogScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">

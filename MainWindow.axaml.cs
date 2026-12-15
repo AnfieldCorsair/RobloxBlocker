@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private readonly Config _config;
     private readonly Enforcer _enforcer;
     private readonly Action<bool> _onStateChanged;
+    private readonly Action<string> _onLanguageChanged;
     private bool _loading;
     private bool _allowClose;
 
@@ -33,6 +34,10 @@ public partial class MainWindow : Window
     private Button _clearLogButton = null!;
     private ScrollViewer _logScroll = null!;
     private StackPanel _logLines = null!;
+    private ComboBox _themeSelector = null!;
+    private ComboBox _languageSelector = null!;
+    private TextBlock _themeLabel = null!;
+    private TextBlock _languageLabel = null!;
 
     public MainWindow()
     {
@@ -40,13 +45,17 @@ public partial class MainWindow : Window
         _config = null!;
         _enforcer = null!;
         _onStateChanged = _ => { };
+        _onLanguageChanged = _ => { };
     }
 
-    public MainWindow(Config config, Enforcer enforcer, Action<bool> onStateChanged) : this()
+    public MainWindow(Config config, Enforcer enforcer, Action<bool> onStateChanged, Action<string>? onLanguageChanged = null) : this()
     {
         _config = config;
         _enforcer = enforcer;
         _onStateChanged = onStateChanged;
+        _onLanguageChanged = onLanguageChanged ?? (_ => { });
+        (Application.Current as App)?.ApplyTheme(_config.Theme);
+        ApplyLanguage();
 
         _protectionToggle.IsCheckedChanged += (_, _) => { if (!_loading) SetProtectionEnabled(_protectionToggle.IsChecked == true); };
         _autostartToggle.IsCheckedChanged += (_, _) => { if (!_loading) SetAutostart(_autostartToggle.IsChecked == true); };
@@ -56,6 +65,51 @@ public partial class MainWindow : Window
         _refreshTreeButton.Click += async (_, _) => await RebuildTreeAsync();
         _addCheckedButton.Click += (_, _) => AddCheckedFromTree();
         _clearLogButton.Click += (_, _) => _logLines.Children.Clear();
+        _themeSelector.SelectionChanged += (_, _) =>
+        {
+            if (_loading || _themeSelector.SelectedIndex < 0) return;
+            string previous = _config.Theme;
+            try
+            {
+                _config.Theme = _themeSelector.SelectedIndex == 1 ? "Dark" : "Light";
+                (Application.Current as App)?.ApplyTheme(_config.Theme);
+                RenderTargets();
+                foreach (var line in _logLines.Children.OfType<TextBlock>())
+                    line.Foreground = TextBrush();
+                Log($"Theme changed to {_config.Theme}.");
+            }
+            catch (Exception ex)
+            {
+                _loading = true;
+                _themeSelector.SelectedIndex = previous == "Dark" ? 1 : 0;
+                _loading = false;
+                Log($"Could not save theme preference: {ex.Message}");
+            }
+        };
+        _languageSelector.SelectionChanged += (_, _) =>
+        {
+            if (_loading || _languageSelector.SelectedIndex < 0) return;
+            string previous = _config.Language;
+            bool wasLoading = _loading;
+            _loading = true;
+            try
+            {
+                _config.Language = _languageSelector.SelectedIndex == 1 ? "Russian" : "English";
+                ApplyLanguage();
+                ReloadState();
+                _onLanguageChanged(_config.Language);
+                Log(Localization.Get(_config.Language, "LanguageChanged"));
+            }
+            catch (Exception ex)
+            {
+                _languageSelector.SelectedIndex = previous == "Russian" ? 1 : 0;
+                Log($"Could not save language preference: {ex.Message}");
+            }
+            finally
+            {
+                _loading = wasLoading;
+            }
+        };
         _newTargetBox.KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Enter)
@@ -107,11 +161,62 @@ public partial class MainWindow : Window
         _clearLogButton = RequireControl<Button>("ClearLogButton");
         _logScroll = RequireControl<ScrollViewer>("LogScroll");
         _logLines = RequireControl<StackPanel>("LogLines");
+        _themeSelector = RequireControl<ComboBox>("ThemeSelector");
+        _languageSelector = RequireControl<ComboBox>("LanguageSelector");
+        _themeLabel = RequireControl<TextBlock>("ThemeLabel");
+        _languageLabel = RequireControl<TextBlock>("LanguageLabel");
     }
 
     private T RequireControl<T>(string name) where T : Control =>
         this.FindControl<T>(name)
         ?? throw new InvalidOperationException($"Could not locate Avalonia control '{name}' in MainWindow.axaml.");
+
+    private void ApplyLanguage()
+    {
+        string language = _config.Language;
+        void Set(string name, string key) => SetText(name, Localization.Get(language, key));
+
+        Set("AppSubtitle", "Subtitle");
+        Set("ProtectionToggle", "Protection");
+        Set("AutostartToggle", "Autostart");
+        Set("ChangePasswordButton", "ChangePassword");
+        Set("RestoreRulesButton", "RestoreRules");
+        ToolTip.SetTip(_restoreRulesButton, Localization.Get(language, "RestoreTooltip"));
+        Set("BlockedProcessesTitle", "BlockedTitle");
+        Set("BlockedProcessesHint", "BlockedHint");
+        Set("ProcessHeader", "Process");
+        Set("TerminateHeader", "Terminate");
+        Set("NetworkHeader", "Network");
+        Set("LaunchHeader", "Launch");
+        Set("AddTargetButton", "AddProcess");
+        Set("ProcessTreeTitle", "TreeTitle");
+        Set("ProcessTreeHint", "TreeHint");
+        Set("RefreshTreeButton", "Refresh");
+        Set("AddCheckedButton", "AddChecked");
+        Set("ActivityLogTitle", "ActivityLog");
+        Set("ClearLogButton", "Clear");
+        _newTargetBox.PlaceholderText = Localization.Get(language, "TargetPlaceholder");
+        _themeLabel.Text = Localization.Get(language, "Theme");
+        _languageLabel.Text = Localization.Get(language, "Language");
+        _themeSelector.Items.Clear();
+        _themeSelector.Items.Add(Localization.Get(language, "Light"));
+        _themeSelector.Items.Add(Localization.Get(language, "Dark"));
+        _languageSelector.Items.Clear();
+        _languageSelector.Items.Add(Localization.Get(language, "English"));
+        _languageSelector.Items.Add(Localization.Get(language, "Russian"));
+        _themeSelector.SelectedIndex = _config.Theme == "Dark" ? 1 : 0;
+        _languageSelector.SelectedIndex = language == "Russian" ? 1 : 0;
+    }
+
+    private void SetText(string name, string value)
+    {
+        if (this.FindControl<Control>(name) is TextBlock text)
+            text.Text = value;
+        else if (this.FindControl<Control>(name) is Button button)
+            button.Content = value;
+        else if (this.FindControl<Control>(name) is CheckBox checkBox)
+            checkBox.Content = value;
+    }
 
     public void ReloadState()
     {
@@ -126,13 +231,12 @@ public partial class MainWindow : Window
             _loading = false;
         }
 
+        _themeSelector.SelectedIndex = _config.Theme == "Dark" ? 1 : 0;
+        _languageSelector.SelectedIndex = _config.Language == "Russian" ? 1 : 0;
         bool admin = IsAdmin();
-        _adminStatus.Text = admin
-            ? "Administrator privileges are available."
-            : "Administrator privileges are not available; firewall and launch restrictions may fail.";
-        _adminStatus.Foreground = admin ? Avalonia.Media.Brushes.SeaGreen : Avalonia.Media.Brushes.Firebrick;
+        _adminStatus.Text = Localization.Get(_config.Language, admin ? "AdminYes" : "AdminNo");
         if (!_config.HasPassword)
-            _adminStatus.Text += "  No settings password is set.";
+            _adminStatus.Text += "  " + Localization.Get(_config.Language, "NoPassword");
 
         RenderTargets();
     }
@@ -163,7 +267,7 @@ public partial class MainWindow : Window
         {
             Text = $"{DateTime.Now:HH:mm:ss}  {message}",
             FontSize = 12,
-            Foreground = Avalonia.Media.Brushes.DimGray,
+            Foreground = TextBrush(),
         });
 
         while (_logLines.Children.Count > MaxLogLines)
@@ -171,6 +275,15 @@ public partial class MainWindow : Window
 
         _logScroll.Offset = new Vector(0, _logScroll.Extent.Height);
     }
+
+    private Avalonia.Media.IBrush TextBrush() => new Avalonia.Media.SolidColorBrush(
+        Avalonia.Media.Color.Parse(_config.Theme == "Dark" ? "#E2E8F0" : "#334155"));
+
+    private Avalonia.Media.IBrush PrimaryBrush() => new Avalonia.Media.SolidColorBrush(
+        Avalonia.Media.Color.Parse(_config.Theme == "Dark" ? "#F8FAFC" : "#172033"));
+
+    private Avalonia.Media.IBrush RowBrush() => new Avalonia.Media.SolidColorBrush(
+        Avalonia.Media.Color.Parse(_config.Theme == "Dark" ? "#273449" : "#F1F5F9"));
 
     private void RenderTargets()
     {
@@ -187,14 +300,14 @@ public partial class MainWindow : Window
             Text = rule.Name,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             FontWeight = Avalonia.Media.FontWeight.SemiBold,
-            Foreground = Avalonia.Media.Brushes.DarkSlateGray,
+            Foreground = PrimaryBrush(),
             Margin = new Thickness(4, 0, 8, 0),
         };
         row.Children.Add(name);
 
-        var kill = CreateRuleToggle("On", rule.Kill, value => rule.Kill = value);
-        var network = CreateRuleToggle("On", rule.Network, value => rule.Network = value);
-        var ban = CreateRuleToggle("On", rule.Ban, value => rule.Ban = value);
+        var kill = CreateRuleToggle(Localization.Get(_config.Language, "On"), rule.Kill, value => rule.Kill = value);
+        var network = CreateRuleToggle(Localization.Get(_config.Language, "On"), rule.Network, value => rule.Network = value);
+        var ban = CreateRuleToggle(Localization.Get(_config.Language, "On"), rule.Ban, value => rule.Ban = value);
         Grid.SetColumn(kill, 1);
         Grid.SetColumn(network, 2);
         Grid.SetColumn(ban, 3);
@@ -204,7 +317,7 @@ public partial class MainWindow : Window
 
         var remove = new Button
         {
-            Content = "Remove",
+            Content = Localization.Get(_config.Language, "Remove"),
             Padding = new Thickness(8, 4),
             Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
@@ -215,7 +328,7 @@ public partial class MainWindow : Window
 
         return new Border
         {
-            Background = Avalonia.Media.Brushes.WhiteSmoke,
+            Background = RowBrush(),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(8, 4),
             Child = row,
@@ -291,7 +404,7 @@ public partial class MainWindow : Window
         var timer = Stopwatch.StartNew();
         _refreshTreeButton.IsEnabled = false;
         _processTreeView.Items.Clear();
-        _processTreeView.Items.Add(new TextBlock { Text = "Reading the process list…", Margin = new Thickness(8) });
+        _processTreeView.Items.Add(new TextBlock { Text = Localization.Get(_config.Language, "TreeLoading"), Margin = new Thickness(8) });
 
         try
         {
@@ -301,7 +414,7 @@ public partial class MainWindow : Window
 
             if (forest.Count == 0)
             {
-                _processTreeView.Items.Add(new TextBlock { Text = "No target processes are currently running.", Margin = new Thickness(8) });
+                _processTreeView.Items.Add(new TextBlock { Text = Localization.Get(_config.Language, "NoProcesses"), Margin = new Thickness(8) });
                 timer.Stop();
                 Log($"Timing: process tree refresh completed in {timer.ElapsedMilliseconds} ms (no running targets).");
                 return;
@@ -316,7 +429,7 @@ public partial class MainWindow : Window
         {
             timer.Stop();
             _processTreeView.Items.Clear();
-            _processTreeView.Items.Add(new TextBlock { Text = $"Could not read the process list: {ex.Message}", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(8) });
+            _processTreeView.Items.Add(new TextBlock { Text = $"{Localization.Get(_config.Language, "TreeError")}: {ex.Message}", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(8) });
             Log($"Process tree refresh failed after {timer.ElapsedMilliseconds} ms: {ex.Message}");
         }
         finally
@@ -368,7 +481,7 @@ public partial class MainWindow : Window
 
     private async Task RestoreAllRulesAsync()
     {
-        var dialog = new RestoreRulesDialog();
+        var dialog = new RestoreRulesDialog(_config.Language);
         if (!await dialog.ShowDialog<bool>(this))
             return;
 
@@ -436,7 +549,7 @@ public partial class MainWindow : Window
 
         if (await PasswordDialog.SetNewAsync(_config, this, "Set a new settings password"))
         {
-            Log("Settings password changed.");
+            Log(Localization.Get(_config.Language, "SavedPassword"));
             ReloadState();
         }
     }

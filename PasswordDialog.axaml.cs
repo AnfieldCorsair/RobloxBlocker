@@ -14,6 +14,11 @@ public partial class PasswordDialog : Window
     private TextBlock _promptText = null!;
     private StackPanel _confirmationPanel = null!;
     private TextBlock _errorText = null!;
+    private TextBlock _passwordLabel = null!;
+    private TextBlock _confirmPasswordLabel = null!;
+    private Button _cancelButton = null!;
+    private Button _continueButton = null!;
+    private string _language = "English";
 
     public string Password => _passwordEntry.Text ?? string.Empty;
 
@@ -21,13 +26,18 @@ public partial class PasswordDialog : Window
     {
     }
 
-    public PasswordDialog(string title, bool confirmNew, string? initialError = null)
+    public PasswordDialog(string title, bool confirmNew, string? initialError = null, string language = "English")
     {
         InitializeComponent();
         _confirmNew = confirmNew;
-        Title = title;
-        _dialogTitle.Text = title;
-        _promptText.Text = confirmNew ? "Create a password to protect settings." : "Enter your settings password.";
+        _language = language;
+        Title = Localization.TranslateTitle(language, title);
+        _dialogTitle.Text = Localization.TranslateTitle(language, title);
+        _promptText.Text = Localization.Get(language, confirmNew ? "PromptNew" : "PromptExisting");
+        _passwordLabel.Text = Localization.Get(language, "PasswordLabel");
+        _confirmPasswordLabel.Text = Localization.Get(language, "ConfirmPassword");
+        _cancelButton.Content = Localization.Get(language, "Cancel");
+        _continueButton.Content = Localization.Get(language, "Continue");
         _confirmationPanel.IsVisible = confirmNew;
 
         if (!string.IsNullOrWhiteSpace(initialError))
@@ -45,6 +55,10 @@ public partial class PasswordDialog : Window
         _promptText = RequireControl<TextBlock>("PromptText");
         _confirmationPanel = RequireControl<StackPanel>("ConfirmationPanel");
         _errorText = RequireControl<TextBlock>("ErrorText");
+        _passwordLabel = RequireControl<TextBlock>("PasswordLabel");
+        _confirmPasswordLabel = RequireControl<TextBlock>("ConfirmPasswordLabel");
+        _cancelButton = RequireControl<Button>("CancelButton");
+        _continueButton = RequireControl<Button>("ContinueButton");
     }
 
     private T RequireControl<T>(string name) where T : Control =>
@@ -57,13 +71,13 @@ public partial class PasswordDialog : Window
         {
             if (Password.Length < MinLength)
             {
-                ShowError($"Password must be at least {MinLength} characters long.");
+                ShowError(Localization.Get(_language, "MinLengthError"));
                 return;
             }
 
             if (Password != _confirmationEntry.Text)
             {
-                ShowError("The passwords do not match.");
+                ShowError(Localization.Get(_language, "MismatchError"));
                 return;
             }
         }
@@ -84,7 +98,7 @@ public partial class PasswordDialog : Window
         string? error = null;
         while (true)
         {
-            var dialog = new PasswordDialog(title, confirmNew: false, error);
+            var dialog = new PasswordDialog(title, confirmNew: false, error, config.Language);
             bool accepted = await dialog.ShowDialog<bool>(owner);
             if (!accepted)
                 return false;
@@ -92,18 +106,29 @@ public partial class PasswordDialog : Window
             if (config.VerifyPassword(dialog.Password))
                 return true;
 
-            error = "Incorrect password. Please try again.";
+            error = Localization.Get(config.Language, "WrongPassword");
         }
     }
 
     public static async Task<bool> SetNewAsync(Config config, Window owner, string title)
     {
-        var dialog = new PasswordDialog(title, confirmNew: true);
-        bool accepted = await dialog.ShowDialog<bool>(owner);
-        if (!accepted)
-            return false;
+        string? error = null;
+        while (true)
+        {
+            var dialog = new PasswordDialog(title, confirmNew: true, initialError: error, language: config.Language);
+            bool accepted = await dialog.ShowDialog<bool>(owner);
+            if (!accepted)
+                return false;
 
-        config.SetPassword(dialog.Password);
-        return true;
+            try
+            {
+                config.SetPassword(dialog.Password);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = $"{Localization.Get(config.Language, "PasswordSaveFailed")}: {ex.Message}";
+            }
+        }
     }
 }

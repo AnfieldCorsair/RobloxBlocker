@@ -32,15 +32,13 @@ public sealed class TrayApp
             migrated = "Could not update startup settings: " + ex.Message;
         }
 
-        _window = new MainWindow(_config, _enforcer, UpdateTrayStatus);
+        _window = new MainWindow(_config, _enforcer, UpdateTrayStatus, UpdateTrayLanguage);
         if (migrated != null)
             _window.Log(migrated);
 
         _trayIcon.Command = new CallbackCommand(() => _ = ShowWindowAsync());
-        _trayIcon.Menu = CreateTrayMenu();
-        _trayIcon.ToolTipText = _config.Enabled
-            ? "Roblox Blocker — protection enabled"
-            : "Roblox Blocker — protection disabled";
+        UpdateTrayLanguage(_config.Language);
+        UpdateTrayStatus(_config.Enabled);
         _desktop.MainWindow = _window;
     }
 
@@ -106,9 +104,9 @@ public sealed class TrayApp
         if (!_config.HasPassword)
         {
             if (await PasswordDialog.SetNewAsync(_config, _window, "First run: set a settings password"))
-                _window.Log("Settings password set.");
+                _window.Log(Localization.Get(_config.Language, "SavedPassword"));
             else
-                _window.Log("No password set; settings are not protected.");
+                _window.Log(Localization.Get(_config.Language, "NoPassword"));
             _unlocked = true;
             return true;
         }
@@ -121,17 +119,21 @@ public sealed class TrayApp
     }
 
     private void UpdateTrayStatus(bool enabled) =>
-        _trayIcon.ToolTipText = enabled
-            ? "Roblox Blocker — protection enabled"
-            : "Roblox Blocker — protection disabled";
+        _trayIcon.ToolTipText = Localization.Get(_config.Language, enabled ? "TrayEnabled" : "TrayDisabled");
 
-    private NativeMenu CreateTrayMenu()
+    private void UpdateTrayLanguage(string language)
+    {
+        _trayIcon.ToolTipText = Localization.Get(language, _config.Enabled ? "TrayEnabled" : "TrayDisabled");
+        _trayIcon.Menu = CreateTrayMenu(language);
+    }
+
+    private NativeMenu CreateTrayMenu(string language)
     {
         var menu = new NativeMenu();
-        menu.Items.Add(new NativeMenuItem { Header = "Open", Command = new CallbackCommand(() => _ = ShowWindowAsync()) });
-        menu.Items.Add(new NativeMenuItem { Header = "Hide window", Command = new CallbackCommand(HideWindow) });
+        menu.Items.Add(new NativeMenuItem { Header = Localization.Get(language, "TrayOpen"), Command = new CallbackCommand(() => _ = ShowWindowAsync()) });
+        menu.Items.Add(new NativeMenuItem { Header = Localization.Get(language, "TrayHide"), Command = new CallbackCommand(HideWindow) });
         menu.Items.Add(new NativeMenuItemSeparator());
-        menu.Items.Add(new NativeMenuItem { Header = "Exit", Command = new CallbackCommand(() => _ = ExitAsync()) });
+        menu.Items.Add(new NativeMenuItem { Header = Localization.Get(language, "TrayExit"), Command = new CallbackCommand(() => _ = ExitAsync()) });
         return menu;
     }
 

@@ -9,7 +9,7 @@
 
 A Windows utility for managing Roblox process restrictions. It can terminate selected processes, block their network access with Windows Firewall, and prevent launch through Image File Execution Options (IFEO).
 
-The application interface is currently in English. The main window can be hidden to the system tray; its tray icon remains visible while the app is running.
+The interface defaults to English and includes a Russian language switch plus light/dark themes. Preferences are saved. The main window can be hidden to the system tray; its tray icon remains visible while the app is running.
 
 See the language-specific README for features, requirements, build instructions, and limitations:
 

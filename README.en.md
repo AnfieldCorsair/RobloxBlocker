@@ -2,7 +2,7 @@
 
 **Application language: English.** [Русская версия](README.ru.md) · [Home](README.md)
 
-Roblox Blocker is a Windows utility that helps restrict Roblox processes. Its UI is built with Avalonia 12.2 and is currently English-only. The enforcement features rely on Windows APIs, so the current build targets Windows. It can terminate selected processes, block their network access through Windows Firewall, and prevent launch by using Image File Execution Options (IFEO).
+Roblox Blocker is a Windows utility that helps restrict Roblox processes. Its UI is built with Avalonia 12.2, defaults to English, and can be switched to Russian. Light and dark themes are available; both preferences are saved. The enforcement features rely on Windows APIs, so the current build targets Windows. It can terminate selected processes, block their network access through Windows Firewall, and prevent launch by using Image File Execution Options (IFEO).
 
 ## Features
 
@@ -50,7 +50,7 @@ The `--tray` argument starts the app with its main window hidden and its system-
 
 ## Data and limitations
 
-- Settings are stored in `%ProgramData%\RobloxBlocker\config.json`. If an older file exists at `%AppData%\RobloxBlocker\config.json`, the app migrates the settings to the new location.
+- Settings are stored in `%ProgramData%\RobloxBlocker\config.json`. The password is stored as a salted PBKDF2-SHA256 hash, never as plain text. Password writes use a temporary file and are read back for verification. If an older file exists at `%AppData%\RobloxBlocker\config.json`, the app migrates the settings to the new location.
 - Process termination works only while the app is running. Firewall and IFEO rules may remain active after the app exits; on the next start, the app synchronizes them with the saved settings. To remove rules, disable the relevant levels and keep the app running until synchronization completes.
 - This is not a guaranteed restriction or a replacement for Windows parental controls. A computer administrator can change system settings, remove the app, or bypass its restrictions.
 - The password gates access to the settings window within the app; it is not a security boundary against an administrator.

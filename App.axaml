@@ -2,6 +2,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:fluent="using:Avalonia.Themes.Fluent"
              x:Class="RobloxBlocker.App">
+  <Application.Resources>
+    <SolidColorBrush x:Key="AppWindowBrush" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="AppSurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AppTextBrush" Color="#172033" />
+    <SolidColorBrush x:Key="AppMutedTextBrush" Color="#475569" />
+    <SolidColorBrush x:Key="AppBorderBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="AppRowBrush" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="AppLogTextBrush" Color="#334155" />
+    <SolidColorBrush x:Key="AppErrorBrush" Color="#B42318" />
+    <SolidColorBrush x:Key="AppWarningBrush" Color="#9A3412" />
+  </Application.Resources>
   <Application.Styles>
     <fluent:FluentTheme />
   </Application.Styles>

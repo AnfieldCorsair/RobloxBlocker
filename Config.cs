@@ -64,6 +64,8 @@ public sealed class Config
     private readonly object _lock = new();
     private bool _enabled = true;
     private string? _passwordHash;
+    private string _theme = "Light";
+    private string _language = "English";
     private List<TargetRule> _targets = new();
     private List<string> _appliedFirewall = new();
     private List<string> _appliedBans = new();
@@ -84,6 +86,40 @@ public sealed class Config
         get { lock (_lock) return !string.IsNullOrEmpty(_passwordHash); }
     }
 
+    public string Theme
+    {
+        get { lock (_lock) return _theme; }
+        set
+        {
+            string normalized = value is "Dark" ? "Dark" : "Light";
+            lock (_lock)
+            {
+                if (_theme == normalized) return;
+                string previous = _theme;
+                _theme = normalized;
+                try { Save(); }
+                catch { _theme = previous; throw; }
+            }
+        }
+    }
+
+    public string Language
+    {
+        get { lock (_lock) return _language; }
+        set
+        {
+            string normalized = value is "Русский" or "Russian" ? "Russian" : "English";
+            lock (_lock)
+            {
+                if (_language == normalized) return;
+                string previous = _language;
+                _language = normalized;
+                try { Save(); }
+                catch { _language = previous; throw; }
+            }
+        }
+    }
+
     public bool VerifyPassword(string password)
     {
         lock (_lock)
@@ -94,8 +130,19 @@ public sealed class Config
     {
         lock (_lock)
         {
+            string? previous = _passwordHash;
             _passwordHash = PasswordHasher.Hash(password);
-            Save();
+            try
+            {
+                Save();
+                if (!File.Exists(FilePath) || !TryReadPasswordHash(FilePath, out string? persisted) || persisted != _passwordHash)
+                    throw new IOException("The password hash could not be verified in the settings file.");
+            }
+            catch
+            {
+                _passwordHash = previous;
+                throw;
+            }
         }
     }
 
@@ -193,11 +240,23 @@ public sealed class Config
             {
                 Enabled = _enabled,
                 PasswordHash = _passwordHash,
+                Theme = _theme,
+                Language = _language,
                 Targets = _targets,
                 AppliedFirewall = _appliedFirewall,
                 AppliedBans = _appliedBans,
             };
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(data, JsonOptions));
+            string temporaryPath = FilePath + ".tmp";
+            try
+            {
+                File.WriteAllText(temporaryPath, JsonSerializer.Serialize(data, JsonOptions));
+                File.Move(temporaryPath, FilePath, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
         }
     }
 
@@ -219,6 +278,20 @@ public sealed class Config
         Save();
     }
 
+    private static bool TryReadPasswordHash(string path, out string? hash)
+    {
+        try
+        {
+            hash = JsonSerializer.Deserialize<ConfigData>(File.ReadAllText(path))?.PasswordHash;
+            return true;
+        }
+        catch
+        {
+            hash = null;
+            return false;
+        }
+    }
+
     private bool TryLoad(string path)
     {
         try
@@ -229,6 +302,8 @@ public sealed class Config
 
             _enabled = data.Enabled;
             _passwordHash = string.IsNullOrEmpty(data.PasswordHash) ? null : data.PasswordHash;
+            _theme = data.Theme == "Dark" ? "Dark" : "Light";
+            _language = data.Language is "Russian" or "Русский" ? "Russian" : "English";
 
             List<TargetRule> targets;
             if (data.Targets != null)
@@ -266,6 +341,8 @@ public sealed class Config
     {
         public bool Enabled { get; set; } = true;
         public string? PasswordHash { get; set; }
+        public string? Theme { get; set; }
+        public string? Language { get; set; }
         public List<TargetRule>? Targets { get; set; }
         public List<string>? Processes { get; set; }          // только для чтения старого формата
         public List<string>? AppliedFirewall { get; set; }
