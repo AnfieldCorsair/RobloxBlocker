@@ -8,8 +8,14 @@ public partial class PasswordDialog : Window
 {
     private const int MinLength = 6;
     private readonly bool _confirmNew;
+    private TextBox _passwordEntry = null!;
+    private TextBox _confirmationEntry = null!;
+    private TextBlock _dialogTitle = null!;
+    private TextBlock _promptText = null!;
+    private StackPanel _confirmationPanel = null!;
+    private TextBlock _errorText = null!;
 
-    public string Password => PasswordEntry.Text ?? string.Empty;
+    public string Password => _passwordEntry.Text ?? string.Empty;
 
     public PasswordDialog() : this("Roblox Blocker", confirmNew: false)
     {
@@ -20,17 +26,30 @@ public partial class PasswordDialog : Window
         InitializeComponent();
         _confirmNew = confirmNew;
         Title = title;
-        DialogTitle.Text = title;
-        PromptText.Text = confirmNew ? "Create a password to protect settings." : "Enter your settings password.";
-        ConfirmationPanel.IsVisible = confirmNew;
+        _dialogTitle.Text = title;
+        _promptText.Text = confirmNew ? "Create a password to protect settings." : "Enter your settings password.";
+        _confirmationPanel.IsVisible = confirmNew;
 
         if (!string.IsNullOrWhiteSpace(initialError))
             ShowError(initialError);
 
-        Opened += (_, _) => PasswordEntry.Focus();
+        Opened += (_, _) => _passwordEntry.Focus();
     }
 
-    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+    private void InitializeComponent()
+    {
+        AvaloniaXamlLoader.Load(this);
+        _passwordEntry = RequireControl<TextBox>("PasswordEntry");
+        _confirmationEntry = RequireControl<TextBox>("ConfirmationEntry");
+        _dialogTitle = RequireControl<TextBlock>("DialogTitle");
+        _promptText = RequireControl<TextBlock>("PromptText");
+        _confirmationPanel = RequireControl<StackPanel>("ConfirmationPanel");
+        _errorText = RequireControl<TextBlock>("ErrorText");
+    }
+
+    private T RequireControl<T>(string name) where T : Control =>
+        this.FindControl<T>(name)
+        ?? throw new InvalidOperationException($"Could not locate Avalonia control '{name}' in PasswordDialog.axaml.");
 
     private void OnConfirm(object? sender, RoutedEventArgs e)
     {
@@ -42,7 +61,7 @@ public partial class PasswordDialog : Window
                 return;
             }
 
-            if (Password != ConfirmationEntry.Text)
+            if (Password != _confirmationEntry.Text)
             {
                 ShowError("The passwords do not match.");
                 return;
@@ -56,8 +75,8 @@ public partial class PasswordDialog : Window
 
     private void ShowError(string message)
     {
-        ErrorText.Text = message;
-        ErrorText.IsVisible = true;
+        _errorText.Text = message;
+        _errorText.IsVisible = true;
     }
 
     public static async Task<bool> AskAsync(Config config, Window owner, string title)

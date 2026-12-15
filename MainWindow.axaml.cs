@@ -19,6 +19,21 @@ public partial class MainWindow : Window
     private bool _loading;
     private bool _allowClose;
 
+    private CheckBox _protectionToggle = null!;
+    private CheckBox _autostartToggle = null!;
+    private Button _changePasswordButton = null!;
+    private Button _restoreRulesButton = null!;
+    private TextBlock _adminStatus = null!;
+    private StackPanel _targetRows = null!;
+    private TextBox _newTargetBox = null!;
+    private Button _addTargetButton = null!;
+    private TreeView _processTreeView = null!;
+    private Button _refreshTreeButton = null!;
+    private Button _addCheckedButton = null!;
+    private Button _clearLogButton = null!;
+    private ScrollViewer _logScroll = null!;
+    private StackPanel _logLines = null!;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -33,15 +48,15 @@ public partial class MainWindow : Window
         _enforcer = enforcer;
         _onStateChanged = onStateChanged;
 
-        ProtectionToggle.IsCheckedChanged += (_, _) => { if (!_loading) SetProtectionEnabled(ProtectionToggle.IsChecked == true); };
-        AutostartToggle.IsCheckedChanged += (_, _) => { if (!_loading) SetAutostart(AutostartToggle.IsChecked == true); };
-        ChangePasswordButton.Click += async (_, _) => await ChangePasswordAsync();
-        RestoreRulesButton.Click += async (_, _) => await RestoreAllRulesAsync();
-        AddTargetButton.Click += (_, _) => AddTypedName();
-        RefreshTreeButton.Click += async (_, _) => await RebuildTreeAsync();
-        AddCheckedButton.Click += (_, _) => AddCheckedFromTree();
-        ClearLogButton.Click += (_, _) => LogLines.Children.Clear();
-        NewTargetBox.KeyDown += (_, e) =>
+        _protectionToggle.IsCheckedChanged += (_, _) => { if (!_loading) SetProtectionEnabled(_protectionToggle.IsChecked == true); };
+        _autostartToggle.IsCheckedChanged += (_, _) => { if (!_loading) SetAutostart(_autostartToggle.IsChecked == true); };
+        _changePasswordButton.Click += async (_, _) => await ChangePasswordAsync();
+        _restoreRulesButton.Click += async (_, _) => await RestoreAllRulesAsync();
+        _addTargetButton.Click += (_, _) => AddTypedName();
+        _refreshTreeButton.Click += async (_, _) => await RebuildTreeAsync();
+        _addCheckedButton.Click += (_, _) => AddCheckedFromTree();
+        _clearLogButton.Click += (_, _) => _logLines.Children.Clear();
+        _newTargetBox.KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Enter)
                 AddTypedName();
@@ -75,15 +90,36 @@ public partial class MainWindow : Window
         _ = RebuildTreeAsync();
     }
 
-    private void InitializeComponent() => Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(this);
+    private void InitializeComponent()
+    {
+        Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(this);
+        _protectionToggle = RequireControl<CheckBox>("ProtectionToggle");
+        _autostartToggle = RequireControl<CheckBox>("AutostartToggle");
+        _changePasswordButton = RequireControl<Button>("ChangePasswordButton");
+        _restoreRulesButton = RequireControl<Button>("RestoreRulesButton");
+        _adminStatus = RequireControl<TextBlock>("AdminStatus");
+        _targetRows = RequireControl<StackPanel>("TargetRows");
+        _newTargetBox = RequireControl<TextBox>("NewTargetBox");
+        _addTargetButton = RequireControl<Button>("AddTargetButton");
+        _processTreeView = RequireControl<TreeView>("ProcessTreeView");
+        _refreshTreeButton = RequireControl<Button>("RefreshTreeButton");
+        _addCheckedButton = RequireControl<Button>("AddCheckedButton");
+        _clearLogButton = RequireControl<Button>("ClearLogButton");
+        _logScroll = RequireControl<ScrollViewer>("LogScroll");
+        _logLines = RequireControl<StackPanel>("LogLines");
+    }
+
+    private T RequireControl<T>(string name) where T : Control =>
+        this.FindControl<T>(name)
+        ?? throw new InvalidOperationException($"Could not locate Avalonia control '{name}' in MainWindow.axaml.");
 
     public void ReloadState()
     {
         _loading = true;
         try
         {
-            ProtectionToggle.IsChecked = _config.Enabled;
-            AutostartToggle.IsChecked = Autostart.IsEnabled();
+            _protectionToggle.IsChecked = _config.Enabled;
+            _autostartToggle.IsChecked = Autostart.IsEnabled();
         }
         finally
         {
@@ -91,12 +127,12 @@ public partial class MainWindow : Window
         }
 
         bool admin = IsAdmin();
-        AdminStatus.Text = admin
+        _adminStatus.Text = admin
             ? "Administrator privileges are available."
             : "Administrator privileges are not available; firewall and launch restrictions may fail.";
-        AdminStatus.Foreground = admin ? Avalonia.Media.Brushes.SeaGreen : Avalonia.Media.Brushes.Firebrick;
+        _adminStatus.Foreground = admin ? Avalonia.Media.Brushes.SeaGreen : Avalonia.Media.Brushes.Firebrick;
         if (!_config.HasPassword)
-            AdminStatus.Text += "  No settings password is set.";
+            _adminStatus.Text += "  No settings password is set.";
 
         RenderTargets();
     }
@@ -123,24 +159,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        LogLines.Children.Add(new TextBlock
+        _logLines.Children.Add(new TextBlock
         {
             Text = $"{DateTime.Now:HH:mm:ss}  {message}",
             FontSize = 12,
             Foreground = Avalonia.Media.Brushes.DimGray,
         });
 
-        while (LogLines.Children.Count > MaxLogLines)
-            LogLines.Children.RemoveAt(0);
+        while (_logLines.Children.Count > MaxLogLines)
+            _logLines.Children.RemoveAt(0);
 
-        LogScroll.Offset = new Vector(0, LogScroll.Extent.Height);
+        _logScroll.Offset = new Vector(0, _logScroll.Extent.Height);
     }
 
     private void RenderTargets()
     {
-        TargetRows.Children.Clear();
+        _targetRows.Children.Clear();
         foreach (var rule in _config.GetLiveTargets())
-            TargetRows.Children.Add(CreateTargetRow(rule));
+            _targetRows.Children.Add(CreateTargetRow(rule));
     }
 
     private Control CreateTargetRow(TargetRule rule)
@@ -211,12 +247,12 @@ public partial class MainWindow : Window
 
     private void AddTypedName()
     {
-        string input = NewTargetBox.Text?.Trim() ?? string.Empty;
+        string input = _newTargetBox.Text?.Trim() ?? string.Empty;
         if (input.Length == 0)
             return;
 
         AddName(input);
-        NewTargetBox.Text = string.Empty;
+        _newTargetBox.Text = string.Empty;
         RenderTargets();
     }
 
@@ -253,39 +289,39 @@ public partial class MainWindow : Window
     private async Task RebuildTreeAsync()
     {
         var timer = Stopwatch.StartNew();
-        RefreshTreeButton.IsEnabled = false;
-        ProcessTreeView.Items.Clear();
-        ProcessTreeView.Items.Add(new TextBlock { Text = "Reading the process list…", Margin = new Thickness(8) });
+        _refreshTreeButton.IsEnabled = false;
+        _processTreeView.Items.Clear();
+        _processTreeView.Items.Add(new TextBlock { Text = "Reading the process list…", Margin = new Thickness(8) });
 
         try
         {
             var keys = new HashSet<string>(_config.GetLiveTargets().Select(t => Config.KeyOf(t.Name)), StringComparer.OrdinalIgnoreCase);
             var forest = await Task.Run(() => RobloxBlocker.ProcessTree.BuildForest(RobloxBlocker.ProcessTree.Snapshot(), info => keys.Contains(Config.KeyOf(info.Name))));
-            ProcessTreeView.Items.Clear();
+            _processTreeView.Items.Clear();
 
             if (forest.Count == 0)
             {
-                ProcessTreeView.Items.Add(new TextBlock { Text = "No target processes are currently running.", Margin = new Thickness(8) });
+                _processTreeView.Items.Add(new TextBlock { Text = "No target processes are currently running.", Margin = new Thickness(8) });
                 timer.Stop();
                 Log($"Timing: process tree refresh completed in {timer.ElapsedMilliseconds} ms (no running targets).");
                 return;
             }
 
             foreach (var root in forest)
-                ProcessTreeView.Items.Add(CreateTreeItem(root));
+                _processTreeView.Items.Add(CreateTreeItem(root));
             timer.Stop();
             Log($"Timing: process tree refresh completed in {timer.ElapsedMilliseconds} ms ({forest.Count} target roots).");
         }
         catch (Exception ex)
         {
             timer.Stop();
-            ProcessTreeView.Items.Clear();
-            ProcessTreeView.Items.Add(new TextBlock { Text = $"Could not read the process list: {ex.Message}", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(8) });
+            _processTreeView.Items.Clear();
+            _processTreeView.Items.Add(new TextBlock { Text = $"Could not read the process list: {ex.Message}", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(8) });
             Log($"Process tree refresh failed after {timer.ElapsedMilliseconds} ms: {ex.Message}");
         }
         finally
         {
-            RefreshTreeButton.IsEnabled = true;
+            _refreshTreeButton.IsEnabled = true;
         }
     }
 
@@ -306,7 +342,7 @@ public partial class MainWindow : Window
     private void AddCheckedFromTree()
     {
         var names = new List<string>();
-        CollectChecked(ProcessTreeView.Items, names);
+        CollectChecked(_processTreeView.Items, names);
         if (names.Count == 0)
         {
             Log("No processes are checked in the tree.");
@@ -336,14 +372,14 @@ public partial class MainWindow : Window
         if (!await dialog.ShowDialog<bool>(this))
             return;
 
-        RestoreRulesButton.IsEnabled = false;
+        _restoreRulesButton.IsEnabled = false;
         try
         {
             var result = await Task.Run(_enforcer.RestoreAllManagedRules);
             _loading = true;
             try
             {
-                ProtectionToggle.IsChecked = _config.Enabled;
+                _protectionToggle.IsChecked = _config.Enabled;
             }
             finally
             {
@@ -361,7 +397,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            RestoreRulesButton.IsEnabled = true;
+            _restoreRulesButton.IsEnabled = true;
         }
     }
 
@@ -388,7 +424,7 @@ public partial class MainWindow : Window
             timer.Stop();
             Log($"Could not update startup settings after {timer.ElapsedMilliseconds} ms: {ex.Message}");
             _loading = true;
-            AutostartToggle.IsChecked = !value;
+            _autostartToggle.IsChecked = !value;
             _loading = false;
         }
     }
