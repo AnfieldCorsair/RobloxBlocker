@@ -10,7 +10,7 @@
     <Version>2.1.0</Version>
     <Product>Roblox Blocker</Product>
     <Description>Windows utility for managing Roblox process, firewall, and launch restrictions.</Description>
-    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <RepositoryUrl>https://github.com/AnfieldCorsair/RobloxBlocker</RepositoryUrl>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -26,6 +26,10 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="LICENSE" Pack="true" PackagePath="" />
   </ItemGroup>
 
   <!-- Exclude legacy WinForms files when upgrading an existing checkout in place. -->
